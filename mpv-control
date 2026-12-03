@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Send a command to an mpv instance through its JSON IPC socket."""
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+
+
+SOCKET_PATH = "/tmp/mpv.socket"  # Must match mpv's --input-ipc-server setting.
+
+ALIASES = {
+    "pause": ["cycle", "pause"],
+    "rewind": ["seek", 0, "absolute"],
+    "prev": ["playlist-prev"],
+    "next": ["playlist-next"],
+}
+SEEK_ALIAS = re.compile(r"^([+-])(\d+(?:\.\d+)?)s$")
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    if not args:
+        print("Usage: mpv-control COMMAND [ARG ...]", file=sys.stderr)
+        return 2
+
+    match = SEEK_ALIAS.fullmatch(args[0])
+    if args[0] in ALIASES:
+        command = ALIASES[args[0]] + args[1:]
+    elif match:
+        seconds = float(match.group(2))
+        if match.group(1) == "-":
+            seconds = -seconds
+        command = ["seek", seconds, "relative"] + args[1:]
+    else:
+        command = args
+
+    socat = shutil.which("socat")
+    if not socat:
+        print("mpv-control: socat is not installed or not on PATH", file=sys.stderr)
+        return 127
+
+    payload = json.dumps({"command": command}, separators=(",", ":")) + "\n"
+    try:
+        result = subprocess.run(
+            [socat, "-", SOCKET_PATH],
+            input=payload,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+    except OSError as exc:
+        print(f"mpv-control: {exc}", file=sys.stderr)
+        return 1
+
+    if result.returncode:
+        if result.stderr:
+            print(result.stderr, end="", file=sys.stderr)
+        return result.returncode
+    if result.stdout:
+        print(result.stdout, end="")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

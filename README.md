@@ -2,6 +2,8 @@
 
 `mpv-control` is a small command-line script for controlling an mpv media player instance through mpv's local JSON IPC socket. It can be used directly in a terminal or assigned to global keyboard shortcuts in your desktop environment.
 
+This project is licensed under the MIT License; see [LICENSE](LICENSE) for details.
+
 ## Requirements
 
 - Python 3, using only its standard library
